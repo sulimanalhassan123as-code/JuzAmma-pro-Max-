@@ -450,6 +450,24 @@ public class MainActivity extends AppCompatActivity implements TextToSpeech.OnIn
             }
         }
 
+        /* Lets the web page know which build is installed, so the update
+           banner can stay quiet on a phone that is already current. */
+        @JavascriptInterface
+        public int getVersionCode() {
+            try {
+                android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+                if (android.os.Build.VERSION.SDK_INT >= 28) return (int) pi.getLongVersionCode();
+                return pi.versionCode;
+            } catch (Exception e) { return 0; }
+        }
+
+        @JavascriptInterface
+        public String getVersionName() {
+            try {
+                return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            } catch (Exception e) { return ""; }
+        }
+
         @JavascriptInterface
         public String getSavedAlarms() {
             String[] prayers = {"Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"};
