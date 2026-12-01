@@ -4,7 +4,7 @@
 // Strategy: Cache-first for assets, Network-first for Quran API
 // ============================================================
 
-const CACHE_NAME = 'juzamma-pro-v186-20261201';
+const CACHE_NAME = 'juzamma-pro-v187-20261201';
 const STATIC_ASSETS = [
   './',
   './index.html',
