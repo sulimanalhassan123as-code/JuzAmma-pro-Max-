@@ -3628,7 +3628,7 @@ body { font-family:'Poppins',sans-serif;
     </div>
 
     <div style="text-align:center;padding:10px 0 30px">
-      <div style="font-size:.7rem;color:var(--txt2)" data-nq-ver>Naba Quran v184 · © 2026 Suliyman Alhassan</div>
+      <div style="font-size:.7rem;color:var(--txt2)" data-nq-ver>Naba Quran v185 · © 2026 Suliyman Alhassan</div>
     </div>
   </div>
 </div>
@@ -3688,7 +3688,7 @@ body { font-family:'Poppins',sans-serif;
     </div>
 
     <div style="text-align:center;padding:10px 0 30px">
-      <div id="verfoot" style="font-size:.7rem;color:var(--txt2)" data-nq-ver>Naba Quran v184 · © 2026 Suliyman Alhassan</div>
+      <div id="verfoot" style="font-size:.7rem;color:var(--txt2)" data-nq-ver>Naba Quran v185 · © 2026 Suliyman Alhassan</div>
     </div>
   </div>
 </div>
@@ -3753,7 +3753,7 @@ body { font-family:'Poppins',sans-serif;
     <div class="help-card" id="admin-result" style="display:none"></div>
 
     <div style="text-align:center;padding:6px 0 30px">
-      <div style="font-size:.7rem;color:var(--txt2)" data-nq-ver>Naba Quran v184 · © 2026 Suliyman Alhassan</div>
+      <div style="font-size:.7rem;color:var(--txt2)" data-nq-ver>Naba Quran v185 · © 2026 Suliyman Alhassan</div>
     </div>
   </div>
 </div>
@@ -6825,7 +6825,7 @@ async function loadServerConfig() {
   } catch(e) { console.error('Config fetch error:', e); }
 }
 function initAI() {
-  let w = _serverConfig?.ai_welcome || localStorage.getItem('aiWelcome') || "As-salamu alaykum wa rahmatullahi wa barakatuh! 🌙\n\nI'm your Islamic AI Guide. Ask me about the Quran, prayer, fasting, Islamic history, or any aspect of daily Islamic life.";
+  let w = ((_serverConfig || {}).ai_welcome) || localStorage.getItem('aiWelcome') || "As-salamu alaykum wa rahmatullahi wa barakatuh! 🌙\n\nI'm your Islamic AI Guide. Ask me about the Quran, prayer, fasting, Islamic history, or any aspect of daily Islamic life.";
   addMsg(w,'bot');
 }
 function addMsg(txt,type) { const a=document.getElementById('chat-area'); const d=document.createElement('div'); d.className='cmsg '+type; d.innerText=txt; a.appendChild(d); void a.offsetHeight; a.scrollTop=a.scrollHeight; }
@@ -9330,8 +9330,8 @@ function gsCreateStudentRoom() {
 async function gsCreateRoomWithCategory(catId) {
   const name = document.getElementById('gs-myname').value.trim();
   if (!name) { toast('✋ Enter your name first'); return; }
-  const roomName = (document.getElementById('gs-room-name-input')?.value || '').trim();
-  const desc = (document.getElementById('gs-room-desc-input')?.value || '').trim();
+  const roomName = ((document.getElementById('gs-room-name-input') || {}).value || '').trim();
+  const desc = ((document.getElementById('gs-room-desc-input') || {}).value || '').trim();
   gsSetLobbyStatus('Creating room...');
   try {
     const res = await fetchFn('groupVoiceHub', {
@@ -9498,8 +9498,8 @@ async function gsSubmitQualification() {
 }
 
 async function gsCreateTeacherRoom() {
-  const roomName = (document.getElementById('gs-room-name-input')?.value || '').trim() || (gsUserName + "'s Classroom");
-  const desc = (document.getElementById('gs-room-desc-input')?.value || '').trim();
+  const roomName = ((document.getElementById('gs-room-name-input') || {}).value || '').trim() || (gsUserName + "'s Classroom");
+  const desc = ((document.getElementById('gs-room-desc-input') || {}).value || '').trim();
   try {
     const res = await fetchFn('groupVoiceHub', {
       method:'POST', headers:{'Content-Type':'application/json'},
@@ -10419,7 +10419,7 @@ async function gsManageMember(targetUser, op) {
 }
 
 async function gsSaveRules() {
-  const rules = document.getElementById('gs-rules-input')?.value?.trim() || '';
+  const rules = ((document.getElementById('gs-rules-input') || {}).value || '').trim();
   try {
     const res = await fetchFn('groupVoiceHub', {
       method:'POST', headers:{'Content-Type':'application/json'},
@@ -10431,7 +10431,7 @@ async function gsSaveRules() {
 }
 
 async function gsSaveAnnouncement() {
-  const ann = document.getElementById('gs-announcement-input')?.value?.trim() || '';
+  const ann = ((document.getElementById('gs-announcement-input') || {}).value || '').trim();
   try {
     const res = await fetchFn('groupVoiceHub', {
       method:'POST', headers:{'Content-Type':'application/json'},
@@ -10599,7 +10599,7 @@ function hubSearch() {
         hubAllRooms = d.rooms || [];
         hubCurrentTab = 'all';
         document.querySelectorAll('.hub-tab').forEach(t => t.classList.remove('active'));
-        document.querySelector('.hub-tab')?.classList.add('active');
+        var _hubTab = document.querySelector('.hub-tab'); if (_hubTab) _hubTab.classList.add('active');
         hubRender();
       }
     } catch(e) {}
@@ -11313,7 +11313,7 @@ function gsToggleSearch() {
 }
 
 async function gsSearchMessages() {
-  const query = (document.getElementById('gs-search-input')?.value || '').trim();
+  const query = ((document.getElementById('gs-search-input') || {}).value || '').trim();
   if (!query) return;
   try {
     const res = await fetchFn('groupVoiceHub', {
@@ -15345,6 +15345,29 @@ const GS_LIVE = {
    and stayed at zero rejections in a 60s test. */
 const GS_LIVE_SR = 16000, GS_LIVE_CHUNK = 32000;
 
+/* Not every phone will open an AudioContext at 16 kHz; some throw outright and
+   the mic then never starts, which is why Live failed on certain devices. Ask
+   for 16 kHz, accept whatever the device gives, and resample ourselves. */
+function nqMakeAudioCtx(preferredRate){
+  var AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return null;
+  if (preferredRate) { try { return new AC({ sampleRate: preferredRate }); } catch (e) {} }
+  try { return new AC(); } catch (e) { return null; }
+}
+function nqResampleTo16k(input, srcRate){
+  if (!input || !input.length) return input;
+  if (!srcRate || srcRate === GS_LIVE_SR) return input;
+  var ratio = srcRate / GS_LIVE_SR;
+  var outLen = Math.max(1, Math.floor(input.length / ratio));
+  var out = new Float32Array(outLen);
+  for (var i = 0; i < outLen; i++) {
+    var pos = i * ratio, i0 = Math.floor(pos), frac = pos - i0;
+    var a = input[i0] || 0, b = input[i0 + 1] || 0;
+    out[i] = a + (b - a) * frac;
+  }
+  return out;
+}
+
 function gsLiveRoom(){ return (typeof gsRoomCode !== 'undefined') ? gsRoomCode : null; }
 function gsLiveUser(){ return (typeof gsUserName !== 'undefined') ? gsUserName : ''; }
 const GS_LIVE_TIMEOUT = 8000;
@@ -15616,7 +15639,8 @@ async function gsLiveStartMic(){
   try {
     const stream = GS_LIVE.micStream || await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation:true, noiseSuppression:true, autoGainControl:true } });
     GS_LIVE.micStream = stream;
-    GS_LIVE.micCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: GS_LIVE_SR });
+    GS_LIVE.micCtx = nqMakeAudioCtx(GS_LIVE_SR);
+    if (!GS_LIVE.micCtx) { toast('🎤 This phone cannot start audio recording'); return false; }
     const msrc = GS_LIVE.micCtx.createMediaStreamSource(stream);
     const node = GS_LIVE.micCtx.createScriptProcessor(2048, 1, 1);
     GS_LIVE.sendBuf = new Float32Array(GS_LIVE_CHUNK);
@@ -15625,7 +15649,7 @@ async function gsLiveStartMic(){
       const s = GS_LIVE.session;
       if (!s || s.floor_user !== gsLiveUser()) { GS_LIVE.sendCount = 0; return; }
       if (GS_LIVE.rtcActive) { GS_LIVE.sendCount = 0; return; }   /* direct link carries it */
-      const inp = e.inputBuffer.getChannelData(0);
+      const inp = nqResampleTo16k(e.inputBuffer.getChannelData(0), GS_LIVE.micCtx ? GS_LIVE.micCtx.sampleRate : GS_LIVE_SR);
       let off = 0;
       while (off < inp.length) {
         const take = Math.min(GS_LIVE_CHUNK - GS_LIVE.sendCount, inp.length - off);
@@ -15937,7 +15961,8 @@ async function gsLivePull(){
 function gsLivePlayChunk(c){
   if (GS_LIVE.muted) return;
   try {
-    if (!GS_LIVE.playCtx) GS_LIVE.playCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: GS_LIVE_SR });
+    if (!GS_LIVE.playCtx) GS_LIVE.playCtx = nqMakeAudioCtx(GS_LIVE_SR);
+    if (!GS_LIVE.playCtx) return;
     const ctx = GS_LIVE.playCtx;
     if (ctx.state === 'suspended') ctx.resume();
     const bin = atob(c.audioBase64);
@@ -16125,7 +16150,7 @@ function nqSupportInit(){
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', nqSupportInit);
 else nqSupportInit();
 
-var NQ_BUILD = 'v184';
+var NQ_BUILD = 'v185';
 var NQ_COPY  = '© 2026 Suliyman Alhassan';
 
 function nqStampVersion(){
