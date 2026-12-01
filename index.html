@@ -3628,7 +3628,7 @@ body { font-family:'Poppins',sans-serif;
     </div>
 
     <div style="text-align:center;padding:10px 0 30px">
-      <div style="font-size:.7rem;color:var(--txt2)" data-nq-ver>Naba Quran v185 · © 2026 Suliyman Alhassan</div>
+      <div style="font-size:.7rem;color:var(--txt2)" data-nq-ver>Naba Quran v186 · © 2026 Suliyman Alhassan</div>
     </div>
   </div>
 </div>
@@ -3688,7 +3688,7 @@ body { font-family:'Poppins',sans-serif;
     </div>
 
     <div style="text-align:center;padding:10px 0 30px">
-      <div id="verfoot" style="font-size:.7rem;color:var(--txt2)" data-nq-ver>Naba Quran v185 · © 2026 Suliyman Alhassan</div>
+      <div id="verfoot" style="font-size:.7rem;color:var(--txt2)" data-nq-ver>Naba Quran v186 · © 2026 Suliyman Alhassan</div>
     </div>
   </div>
 </div>
@@ -3753,7 +3753,7 @@ body { font-family:'Poppins',sans-serif;
     <div class="help-card" id="admin-result" style="display:none"></div>
 
     <div style="text-align:center;padding:6px 0 30px">
-      <div style="font-size:.7rem;color:var(--txt2)" data-nq-ver>Naba Quran v185 · © 2026 Suliyman Alhassan</div>
+      <div style="font-size:.7rem;color:var(--txt2)" data-nq-ver>Naba Quran v186 · © 2026 Suliyman Alhassan</div>
     </div>
   </div>
 </div>
@@ -9625,7 +9625,7 @@ function gsEnterRoom(roomData) {
   if (notesArea) {
     notesArea.readOnly = !gsIsTeacher;
     notesArea.value = r.classNotes || '';
-    document.getElementById('gs-notes-save').style.display = gsIsTeacher ? 'block' : 'none';
+    gsSetDisplay('gs-notes-save', gsIsTeacher ? 'block' : 'none');
   }
   
   gsUpdateHomework(roomData.homework);
@@ -9646,6 +9646,14 @@ function gsSetLobbyStatus(msg) {
 }
 
 // ═══ ROOM POLLING ═══
+/* Room updates used to call .style on elements without checking they exist.
+   On a phone where any one of them was missing, that threw and silently
+   skipped every remaining update in the same poll, so the room looked frozen.
+   These helpers make each write independent. */
+function gsEl(id){ return document.getElementById(id); }
+function gsSetDisplay(id, val){ var e = gsEl(id); if (e && e.style) e.style.display = val; }
+function gsSetText(id, val){ var e = gsEl(id); if (e) e.textContent = val; }
+
 async function gsStartRoomPoll() {
   clearInterval(gsRoomPollTimer);
   gsRoomPollTimer = setInterval(gsPollRoom, 6000);
@@ -9657,14 +9665,21 @@ function gsStopRoomPoll() {
   gsRoomPollTimer = null;
 }
 
+var gsRoomPollBusy = false;
 async function gsPollRoom() {
   if (!gsRoomCode) return;
   if (gsInCooldown()) return;
+  if (gsRoomPollBusy) return;          /* a slow request must not stack up */
+  gsRoomPollBusy = true;
   try {
-    const res = await fetchFn('groupVoiceHub', {
-      method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({ action:'getRoom', roomCode: gsRoomCode, userName: gsUserName })
-    });
+    const res = await Promise.race([
+      fetchFn('groupVoiceHub', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ action:'getRoom', roomCode: gsRoomCode, userName: gsUserName })
+      }),
+      new Promise(function (r) { setTimeout(function () { r(null); }, 9000); })
+    ]);
+    if (!res) return;                  /* timed out; try again next tick */
     const d = await res.json();
     if (!d.ok) { if (gsIsRateLimit(d.error)) gsNoteRateLimit(); return; }
     const r = d.room;
@@ -9690,7 +9705,7 @@ async function gsPollRoom() {
       gsScrollToVerse();
     }
     if (surahChanged || verseChanged) {
-      document.getElementById('gs-verse-lbl').textContent = 'Verse ' + gsCurrentVerse;
+      gsSetText('gs-verse-lbl', 'Verse ' + gsCurrentVerse);
     }
     
     gsUpdateClassUI();
@@ -9699,16 +9714,16 @@ async function gsPollRoom() {
     gsUpdateNotes(r.classNotes);
     
     // Show/hide tools
-    document.getElementById('gs-teacher-toolbar').style.display = gsIsTeacher ? 'flex' : 'none';
-    document.getElementById('gs-student-tools').style.display = gsIsTeacher ? 'none' : 'flex';
-    document.getElementById('gs-hw-add').style.display = gsIsTeacher ? 'block' : 'none';
+    gsSetDisplay('gs-teacher-toolbar', gsIsTeacher ? 'flex' : 'none');
+    gsSetDisplay('gs-student-tools', gsIsTeacher ? 'none' : 'flex');
+    gsSetDisplay('gs-hw-add', gsIsTeacher ? 'block' : 'none');
     // Hide homework tab for student rooms
     const hwTab = document.getElementById('gs-tab-hw');
     if (hwTab) hwTab.style.display = isTeacherRoom ? '' : 'none';
     // Update community disclaimer
     const disclaimer = document.getElementById('gs-community-disclaimer');
     if (disclaimer) disclaimer.style.display = isTeacherRoom ? 'none' : 'block';
-    document.getElementById('gs-notes-save').style.display = gsIsTeacher ? 'block' : 'none';
+    gsSetDisplay('gs-notes-save', gsIsTeacher ? 'block' : 'none');
     const notesArea = document.getElementById('gs-notes-area');
     if (notesArea) notesArea.readOnly = !gsIsTeacher;
     const surahSel = document.getElementById('gs-surah-sel');
@@ -9720,7 +9735,10 @@ async function gsPollRoom() {
       peersEl.textContent = (gsIsTeacher ? '👩\u200d🏫 ' : '👨\u200d🎓 ') + (gsIsTeacher ? 'Teacher' : 'Student') + ' · ' + count + ' members';
       peersEl.innerHTML += ' ' + gsRankBadgeHtml();
     }
-  } catch(e) {}
+  } catch(e) {
+  } finally {
+    gsRoomPollBusy = false;
+  }
 }
 
 // ═══ TABS ═══
@@ -10650,16 +10668,27 @@ async function myRoomsLoad() {
 let gsMsgCursor = null;
 let gsLoadingMore = false;
 
+var gsVoicePollBusy = false;
 async function gsPollVoice() {
+  if (!gsRoomCode || !gsUserName) return;
+  if (gsVoicePollBusy) return;        /* one request at a time on slow phones */
+  gsVoicePollBusy = true;
+  try { await gsPollVoiceInner(); } finally { gsVoicePollBusy = false; }
+}
+async function gsPollVoiceInner() {
   if (!gsRoomCode || !gsUserName) return;
   if (gsInCooldown()) { if (gsVoiceCount === 0) { try { await gsRenderOffline(); } catch (e) {} } return; }
   // Retry any delete/edit queued on this phone while offline/rate-limited
   try { await gsRetryPending(); } catch (e) {}
   try {
-    const res = await fetchFn('groupVoiceHub', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'list', roomCode: gsRoomCode, userName: gsUserName, limit: 50 })
-    });
+    const res = await Promise.race([
+      fetchFn('groupVoiceHub', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'list', roomCode: gsRoomCode, userName: gsUserName, limit: 50 })
+      }),
+      new Promise(function (r) { setTimeout(function () { r(null); }, 9000); })
+    ]);
+    if (!res) return;                 /* timed out; next tick tries again */
     const d = await res.json();
     if (!d.ok) {
       if (d.error && d.error.includes('Access denied')) {
@@ -16150,7 +16179,7 @@ function nqSupportInit(){
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', nqSupportInit);
 else nqSupportInit();
 
-var NQ_BUILD = 'v185';
+var NQ_BUILD = 'v186';
 var NQ_COPY  = '© 2026 Suliyman Alhassan';
 
 function nqStampVersion(){
