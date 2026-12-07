@@ -213,6 +213,33 @@ body{overflow-x:hidden;}
     <!-- STATS PANEL -->
     <div class="dpanel on" id="panel-stats">
       <div class="acard">
+        <h3>🌍 Visitors</h3>
+        <p>Real visits from the server, not this phone's storage</p>
+        <div class="stats-g">
+          <div class="stat-b"><div class="stat-n" id="v-today">—</div><div class="stat-l">Today</div></div>
+          <div class="stat-b"><div class="stat-n" id="v-real">—</div><div class="stat-l">Real visitors</div></div>
+          <div class="stat-b"><div class="stat-n" id="v-agent">—</div><div class="stat-l">Agent visits</div></div>
+          <div class="stat-b"><div class="stat-n" id="v-total">—</div><div class="stat-l">Page views</div></div>
+        </div>
+        <div id="v-views" style="font-size:.72rem;color:#8899a6;margin-top:8px"></div>
+        <div id="v-countries" style="font-size:.72rem;color:#8899a6;margin-top:4px"></div>
+        <div style="overflow-x:auto;margin-top:10px">
+          <table id="v-table" style="width:100%;border-collapse:collapse;font-size:.72rem">
+            <thead>
+              <tr style="text-align:left;color:#8899a6;border-bottom:1px solid #22303c">
+                <th style="padding:6px 4px">When</th>
+                <th style="padding:6px 4px">Screen</th>
+                <th style="padding:6px 4px">Where</th>
+                <th style="padding:6px 4px">Device</th>
+                <th style="padding:6px 4px">Who</th>
+              </tr>
+            </thead>
+            <tbody id="v-rows"><tr><td colspan="5" style="padding:10px;color:#8899a6">Loading…</td></tr></tbody>
+          </table>
+        </div>
+        <div style="margin-top:8px;font-size:.68rem;color:#6b7c8a">No IP addresses are stored. Country and city come from the network edge.</div>
+      </div>
+      <div class="acard">
         <h3>📊 Live Stats</h3>
         <p>Usage data from local storage</p>
         <div class="stats-g">
@@ -417,10 +444,55 @@ function logout() {
 }
 
 // ── LOAD DASHBOARD DATA ──
+
+async function loadVisitors() {
+  const rowsEl = document.getElementById('v-rows');
+  const setTxt = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+  try {
+    const tok = localStorage.getItem('admToken') || '';
+    const res = await fetch('/api/fn?name=visits', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok },
+      body: JSON.stringify({ action: 'list', token: tok, limit: 200 })
+    });
+    const d = await res.json();
+    if (!d || !d.ok) { rowsEl.innerHTML = '<tr><td colspan="5" style="padding:10px;color:#e0b341">Could not load visitors: ' + ((d && d.error) || 'unknown') + '</td></tr>'; return; }
+    setTxt('v-today', d.today);
+    setTxt('v-real', d.real_sessions);
+    setTxt('v-agent', d.agent_sessions);
+    setTxt('v-total', d.total);
+    setTxt('v-views', 'Top screens: ' + (d.by_view || []).map(x => x.key + ' (' + x.count + ')').join(' · '));
+    setTxt('v-countries', 'Countries: ' + (d.by_country || []).map(x => x.key + ' (' + x.count + ')').join(' · '));
+    if (!d.visits || !d.visits.length) {
+      rowsEl.innerHTML = '<tr><td colspan="5" style="padding:10px;color:#8899a6">No visits recorded yet.</td></tr>';
+      return;
+    }
+    rowsEl.innerHTML = d.visits.map(v => {
+      const when = v.ts ? new Date(v.ts) : null;
+      const t = when ? when.toLocaleString([], { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
+      const where = [v.country, v.city].filter(Boolean).join(' · ') || 'unknown';
+      const dev = [v.device, v.os, v.browser].filter(Boolean).join(' · ') || 'unknown';
+      const who = v.is_agent
+        ? '<span style="color:#e0b341">🤖 agent</span><div style="color:#8899a6;font-size:.66rem">' + (v.agent_reason || '') + '</div>'
+        : '<span style="color:#5cc98b">👤 real</span>' + (v.is_new_session ? '<div style="color:#8899a6;font-size:.66rem">new session</div>' : '');
+      return '<tr style="border-bottom:1px solid #1b2733">'
+        + '<td style="padding:6px 4px;white-space:nowrap">' + t + '</td>'
+        + '<td style="padding:6px 4px">' + (v.view || '—') + '</td>'
+        + '<td style="padding:6px 4px">' + where + '</td>'
+        + '<td style="padding:6px 4px">' + dev + '</td>'
+        + '<td style="padding:6px 4px">' + who + '</td>'
+        + '</tr>';
+    }).join('');
+  } catch (e) {
+    rowsEl.innerHTML = '<tr><td colspan="5" style="padding:10px;color:#e0b341">Could not load visitors: ' + (e && e.message ? e.message : 'network') + '</td></tr>';
+  }
+}
+
 async function loadDash() {
   // Stats — reads from shared localStorage with main app
   try {
     document.getElementById('s-v').textContent = localStorage.getItem('visits') || '0';
+    try { loadVisitors(); } catch (e) {}
     document.getElementById('s-t').textContent = localStorage.getItem('totTasbih') || '0';
     document.getElementById('s-c').textContent = localStorage.getItem('totChats') || '0';
     document.getElementById('s-streak').textContent = localStorage.getItem('streak') || '0';
