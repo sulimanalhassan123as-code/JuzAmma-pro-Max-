@@ -3628,7 +3628,7 @@ body { font-family:'Poppins',sans-serif;
     </div>
 
     <div style="text-align:center;padding:10px 0 30px">
-      <div style="font-size:.7rem;color:var(--txt2)" data-nq-ver>Naba Quran v187 · © 2026 Suliyman Alhassan</div>
+      <div style="font-size:.7rem;color:var(--txt2)" data-nq-ver>Naba Quran v188 · © 2026 Suliyman Alhassan</div>
     </div>
   </div>
 </div>
@@ -3688,7 +3688,7 @@ body { font-family:'Poppins',sans-serif;
     </div>
 
     <div style="text-align:center;padding:10px 0 30px">
-      <div id="verfoot" style="font-size:.7rem;color:var(--txt2)" data-nq-ver>Naba Quran v187 · © 2026 Suliyman Alhassan</div>
+      <div id="verfoot" style="font-size:.7rem;color:var(--txt2)" data-nq-ver>Naba Quran v188 · © 2026 Suliyman Alhassan</div>
     </div>
   </div>
 </div>
@@ -3753,7 +3753,7 @@ body { font-family:'Poppins',sans-serif;
     <div class="help-card" id="admin-result" style="display:none"></div>
 
     <div style="text-align:center;padding:6px 0 30px">
-      <div style="font-size:.7rem;color:var(--txt2)" data-nq-ver>Naba Quran v187 · © 2026 Suliyman Alhassan</div>
+      <div style="font-size:.7rem;color:var(--txt2)" data-nq-ver>Naba Quran v188 · © 2026 Suliyman Alhassan</div>
     </div>
   </div>
 </div>
@@ -4042,6 +4042,57 @@ window.addEventListener('popstate', function() {
   if (prev) { curView = prev; switchView(prev); }
 });
 
+/* ═══ Visitor log ═══
+   One record per screen per session, posted same-origin to /api/fn?name=visits.
+   No IP is sent or stored: a random session id, the screen they opened, device
+   family, coarse country from the edge. Automation is flagged so the admin
+   dashboard can separate a real reader from a test run. */
+var NQ_VISIT_SID = (function () {
+  try {
+    var s = sessionStorage.getItem('nqVisitSid');
+    if (!s) { s = 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); sessionStorage.setItem('nqVisitSid', s); }
+    return s;
+  } catch (e) { return 'v' + Date.now().toString(36); }
+})();
+var nqVisitSeen = {}, nqVisitFirst = true;
+function nqVisit(view) {
+  try {
+    if (!view || nqVisitSeen[view]) return;
+    nqVisitSeen[view] = 1;
+    var ua = navigator.userAgent || '';
+    var isTablet = /iPad|Tablet/i.test(ua);
+    var device = /Mobile|Android|iPhone|iPad/i.test(ua) ? (isTablet ? 'tablet' : 'mobile') : 'desktop';
+    var os = /Android/i.test(ua) ? 'Android'
+      : /iPhone|iPad|iPod/i.test(ua) ? 'iOS'
+      : /Windows/i.test(ua) ? 'Windows'
+      : /Mac OS X/i.test(ua) ? 'macOS'
+      : /Linux/i.test(ua) ? 'Linux' : 'other';
+    var m = ua.match(/(Edg|OPR|Chrome|Firefox|Safari)\/([0-9]+)/);
+    var browser = m ? (m[1] + ' ' + m[2]) : 'unknown';
+    var agent = /[?&]agent=1/.test(location.search) || /headlesschrome|puppeteer|playwright|phantomjs/i.test(ua);
+    var body = JSON.stringify({
+      action: 'record',
+      session_id: NQ_VISIT_SID,
+      view: view,
+      path: location.pathname + (location.hash || ''),
+      device: device,
+      os: os,
+      browser: browser,
+      screen: screen.width + 'x' + screen.height,
+      lang: navigator.language || '',
+      app_version: (typeof NQ_BUILD !== 'undefined' ? NQ_BUILD : ''),
+      referrer: document.referrer || '',
+      agent: agent,
+      new_session: nqVisitFirst
+    });
+    nqVisitFirst = false;
+    fetch('/api/fn?name=visits', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: body, keepalive: true
+    }).catch(function () {});
+  } catch (e) {}
+}
+
 function switchView(v) {
   // Stop the wudu demo video if it's playing when navigating away (prevents
   // audio continuing to play in the background off-screen)
@@ -4051,6 +4102,8 @@ function switchView(v) {
   if (v !== 'groupstudy' && typeof gsLiveTeardown === 'function') {
     try { gsLiveTeardown('you left the room'); } catch (e) {}
   }
+  // record which screen this visitor opened (once per screen per session)
+  if (typeof nqVisit === 'function') { try { nqVisit(v); } catch (e) {} }
 
   // 1. Hide every single view — remove active class
   document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
@@ -16189,8 +16242,9 @@ function nqSupportInit(){
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', nqSupportInit);
 else nqSupportInit();
+try { setTimeout(function () { if (typeof nqVisit === 'function') nqVisit((typeof curView !== 'undefined' && curView) || 'home'); }, 1200); } catch (e) {}
 
-var NQ_BUILD = 'v187';
+var NQ_BUILD = 'v188';
 var NQ_COPY  = '© 2026 Suliyman Alhassan';
 
 function nqStampVersion(){
