@@ -445,12 +445,35 @@ function logout() {
 
 // ── LOAD DASHBOARD DATA ──
 
+
+/* The admin token now lives 15 minutes. Rather than making Safa sign in again
+   mid-review, trade the long refresh cookie for a fresh token and retry once. */
+async function nqAdminRefresh(){
+  try {
+    const r = await fetch('/api/admin-auth', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refresh: true })
+    });
+    const d = await r.json();
+    if (d && d.authorized && d.token) { localStorage.setItem('admToken', d.token); return true; }
+  } catch(e) {}
+  return false;
+}
+async function admFetch(url, opts){
+  const o = Object.assign({}, opts || {});
+  let r = await fetch(url, o);
+  if (r.status === 401) {
+    if (await nqAdminRefresh()) { r = await fetch(url, o); }
+  }
+  return r;
+}
+
 async function loadVisitors() {
   const rowsEl = document.getElementById('v-rows');
   const setTxt = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
   try {
     const tok = localStorage.getItem('admToken') || '';
-    const res = await fetch('/api/fn?name=visits', {
+    const res = await admFetch('/api/fn?name=visits', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok },
       body: JSON.stringify({ action: 'list', token: tok, limit: 200 })
