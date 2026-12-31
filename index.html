@@ -14677,7 +14677,7 @@ function updateFsapBtn() {
 // mirrored from the already-public GitHub repo file, so nothing new to
 // host or maintain.
 function downloadNewApk(){
-  try{ localStorage.setItem(apkBannerKey(),'1'); }catch(e){}
+  nqSkipThisBuild();
   var _b=document.getElementById('apk-update-banner'); if(_b) _b.style.display='none';
   var url = 'https://github.com/sulimanalhassan123as-code/JuzAmma-pro-Max-/releases/download/apk-v17/JuzAmmaProMax-v17.apk';
   try {
@@ -14693,13 +14693,47 @@ function downloadNewApk(){
    keeps the app's storage (an uninstall wipes it, which is why the old banner
    kept coming back for Safa). */
 var NQ_APK_LATEST = 17;
-function apkBannerKey(){ return 'nqApkBanner_v' + NQ_APK_LATEST; }
+
+/* Which build this install has already been told about, stored as a number.
+   A newer build than the skipped one prompts again; the same one never does.
+   Nothing here ever clears storage, because that is how the old banner wiped
+   people's settings. */
+function nqSkippedCode(){
+  try {
+    var n = parseInt(localStorage.getItem('nqApkSkipped') || '0', 10);
+    if (!isNaN(n) && n > 0) return n;
+    // carry over a dismissal made by the older per-version key
+    if (localStorage.getItem('nqApkBanner_v' + NQ_APK_LATEST) === '1') return NQ_APK_LATEST;
+    return 0;
+  } catch(e){ return 0; }
+}
+function nqSkipThisBuild(){
+  try { localStorage.setItem('nqApkSkipped', String(NQ_APK_LATEST)); } catch(e){}
+}
 function apkBannerDone(){
-  try{ return localStorage.getItem(apkBannerKey()) === '1'; }catch(e){ return false; }
+  return nqSkippedCode() >= NQ_APK_LATEST;
 }
 function dismissApkBanner(){
   var b=document.getElementById('apk-update-banner'); if(b) b.style.display='none';
-  try{ localStorage.setItem(apkBannerKey(),'1'); }catch(e){}
+  nqSkipThisBuild();
+}
+
+/* Runs once per load, inside its own try/catch. If anything throws, the old
+   keys are left exactly as they were and the app carries on. */
+function nqRunMigrations(){
+  try {
+    var v = parseInt(localStorage.getItem('nqSchema') || '0', 10) || 0;
+    if (v < 1) {
+      // v1: move a banner dismissal from the per-version key to the numeric one
+      try {
+        var oldKey = 'nqApkBanner_v' + NQ_APK_LATEST;
+        if (localStorage.getItem(oldKey) === '1' && !localStorage.getItem('nqApkSkipped')) {
+          localStorage.setItem('nqApkSkipped', String(NQ_APK_LATEST));
+        }
+        localStorage.setItem('nqSchema', '1');
+      } catch(e) {}
+    }
+  } catch(e) { /* never let a migration break the app */ }
 }
 document.addEventListener('DOMContentLoaded',function(){
   try{
@@ -14713,7 +14747,10 @@ document.addEventListener('DOMContentLoaded',function(){
         _installed = window.AndroidBridge.getVersionCode() || 0;
       }
     } catch (e) { _installed = 0; }
-    var _needsUpdate = _installed > 0 ? (_installed < NQ_APK_LATEST) : !apkBannerDone();
+    nqRunMigrations();
+    var _needsUpdate = _installed > 0
+      ? (Number(_installed) < Number(NQ_APK_LATEST))
+      : (Number(NQ_APK_LATEST) > nqSkippedCode());
     if(window.AndroidBridge && _needsUpdate){
       var b=document.getElementById('apk-update-banner'); if(b) b.style.display='flex';
     }
