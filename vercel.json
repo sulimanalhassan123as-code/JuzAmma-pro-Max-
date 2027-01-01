@@ -1,6 +1,14 @@
 {
   "rewrites": [
     {
+      "source": "/api/fn",
+      "destination": "/api"
+    },
+    {
+      "source": "/api/admin-auth",
+      "destination": "/api?a=admin"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
