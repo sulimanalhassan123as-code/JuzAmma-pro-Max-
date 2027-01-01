@@ -4,7 +4,7 @@
 // causing "Failed to fetch" on Room Hub / My Rooms / Join Room / AI chat
 // even though the device has a working connection. Routing through the
 // app's own domain fixes it — same pattern as the audio/text fixes.
-import { checkAdminPassword, adminToken, isAdminRequest } from './admin-auth.js';
+import { checkAdminPassword, adminToken, isAdminRequest, dailyIpHash } from './admin-auth.js';
 
 const ALLOWED = new Set(['getAppConfig', 'islamicAiProxy', 'groupVoiceHub', 'adminAuth', 'saveAppConfig']);
 const BASE = 'https://elara-c85c9ecb.base44.app/functions/';
@@ -49,8 +49,14 @@ export default async function handler(req, res) {
     try { city = decodeURIComponent(String(h['x-vercel-ip-city'] || '')).slice(0, 60); } catch (e) { city = String(h['x-vercel-ip-city'] || '').slice(0, 60); }
     const t = (v, n) => (v === undefined || v === null) ? '' : String(v).slice(0, n);
 
+    if (action === 'trim') {
+      if (!isAdminRequest(req, b.token)) { res.status(401).json({ ok: false, error: 'unauthorised' }); return; }
+    }
+
     const payload = action === 'list'
       ? { action: 'list', limit: Math.min(parseInt(b.limit, 10) || 200, 500) }
+      : action === 'trim'
+      ? { action: 'trim' }
       : {
           action: 'record',
           session_id: t(b.session_id, 40),
@@ -67,6 +73,7 @@ export default async function handler(req, res) {
           new_session: b.new_session === true,
           country,
           city,
+          ip_hash: dailyIpHash(req),
           ua: t(h['user-agent'] || '', 220)
         };
 

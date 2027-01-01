@@ -42,6 +42,17 @@ function derivedSalt() {
   return crypto.createHash('sha256').update('nq-salt-v1|' + storedHash()).digest('hex');
 }
 
+// A daily rotating fingerprint of a client, so repeat visits can be counted as
+// one person within a day without ever storing the address. The date is part of
+// the hash, so yesterday's value cannot be matched to today's.
+export function dailyIpHash(req, day) {
+  const h = (req && req.headers) || {};
+  const fwd = String(h['x-forwarded-for'] || '').split(',')[0].trim();
+  const ip = fwd || String(h['x-real-ip'] || '') || 'unknown';
+  const stamp = day || new Date().toISOString().slice(0, 10);
+  return crypto.createHash('sha256').update(ip + '|' + derivedSalt() + '|' + stamp).digest('hex').slice(0, 32);
+}
+
 export function isConfigured() {
   return storedHash().length > 0;
 }
