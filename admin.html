@@ -220,6 +220,7 @@ body{overflow-x:hidden;}
           <div class="stat-b"><div class="stat-n" id="v-real">—</div><div class="stat-l">Real visitors</div></div>
           <div class="stat-b"><div class="stat-n" id="v-agent">—</div><div class="stat-l">Agent visits</div></div>
           <div class="stat-b"><div class="stat-n" id="v-total">—</div><div class="stat-l">Page views</div></div>
+          <div class="stat-b"><div class="stat-n" id="v-uniques">—</div><div class="stat-l">Unique today</div></div>
         </div>
         <div id="v-views" style="font-size:.72rem;color:#8899a6;margin-top:8px"></div>
         <div id="v-countries" style="font-size:.72rem;color:#8899a6;margin-top:4px"></div>
@@ -484,6 +485,7 @@ async function loadVisitors() {
     setTxt('v-real', d.real_sessions);
     setTxt('v-agent', d.agent_sessions);
     setTxt('v-total', d.total);
+    setTxt('v-uniques', d.uniques_today != null ? d.uniques_today : '—');
     setTxt('v-views', 'Top screens: ' + (d.by_view || []).map(x => x.key + ' (' + x.count + ')').join(' · '));
     setTxt('v-countries', 'Countries: ' + (d.by_country || []).map(x => x.key + ' (' + x.count + ')').join(' · '));
     if (!d.visits || !d.visits.length) {
